@@ -1,0 +1,60 @@
+name: Synthetic vector backup restore
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/backups.yml'
+      - '.github/workflows/synthetic-backup-restore.yml'
+permissions: {}
+jobs:
+  isolated-restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      source:
+        image: pgvector/pgvector:0.8.7-pg18-trixie
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: fixture_only
+          POSTGRES_DB: fixture
+        options: >-
+          --health-cmd "pg_isready -U fixture"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+      restore:
+        image: pgvector/pgvector:0.8.7-pg18-trixie
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: fixture_only
+          POSTGRES_DB: fixture
+        options: >-
+          --health-cmd "pg_isready -U fixture"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - name: Dump and restore synthetic vector data
+        env:
+          SOURCE: ${{ job.services.source.id }}
+          RESTORE: ${{ job.services.restore.id }}
+        run: |
+          set -euo pipefail
+          test -n "$SOURCE"
+          test -n "$RESTORE"
+          test "$SOURCE" != "$RESTORE"
+          docker exec -i "$SOURCE" psql -X -v ON_ERROR_STOP=1 -U fixture -d fixture <<'SQL'
+          CREATE EXTENSION vector;
+          CREATE TABLE fixture_vectors(id integer PRIMARY KEY, embedding vector(3) NOT NULL);
+          INSERT INTO fixture_vectors VALUES (1,'[1,0,0]'), (2,'[0,1,0]'), (3,'[0,0,1]');
+          CREATE INDEX fixture_vectors_hnsw ON fixture_vectors USING hnsw (embedding vector_l2_ops);
+          SQL
+          docker exec "$SOURCE" pg_dump -U fixture -d fixture --format=custom --no-owner --no-acl > "$RUNNER_TEMP/fixture.dump"
+          test -s "$RUNNER_TEMP/fixture.dump"
+          docker exec -i "$RESTORE" pg_restore -U fixture -d fixture --exit-on-error --no-owner --no-acl < "$RUNNER_TEMP/fixture.dump"
+          test "$(docker exec "$RESTORE" psql -XAt -U fixture -d fixture -c "SELECT extversion FROM pg_extension WHERE extname='vector'")" = "0.8.7"
+          test "$(docker exec "$RESTORE" psql -XAt -U fixture -d fixture -c "SELECT current_setting('server_version_num')::int / 10000")" = "18"
+          test "$(docker exec "$RESTORE" psql -XAt -U fixture -d fixture -c "SELECT count(*) FROM fixture_vectors")" = "3"
+          test "$(docker exec "$RESTORE" psql -XAt -U fixture -d fixture -c "SELECT string_agg(embedding::text, ',' ORDER BY id) FROM fixture_vectors")" = "[1,0,0],[0,1,0],[0,0,1]"
+          test "$(docker exec "$RESTORE" psql -XAt -U fixture -d fixture -c "SELECT id FROM fixture_vectors ORDER BY embedding <-> '[1,0,0]'::vector LIMIT 1")" = "1"
+          test "$(docker exec "$RESTORE" psql -XAt -U fixture -d fixture -c "SELECT count(*) FROM pg_indexes WHERE indexname='fixture_vectors_hnsw'")" = "1"
+          rm "$RUNNER_TEMP/fixture.dump"
