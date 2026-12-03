@@ -127,7 +127,10 @@ try{
  await assessmentLink.click();
  await applicantPage.waitForURL('**/applicant/assessments?application='+application.id);
  await applicantPage.getByRole('button',{name:'Submit assessment'}).waitFor();
- for(const [i,q] of created.questions.entries())await applicantPage.locator('input[name="q'+i+'"][value="'+q.correct+'"]').check();
+ for(const [i,q] of created.questions.entries()){
+  const question=applicantPage.getByRole('group',{name:(i+1)+'. '+q.prompt,exact:true});
+  await question.getByRole('radio',{name:q.options[q.correct],exact:true}).check();
+ }
  await applicantPage.getByRole('button',{name:'Submit assessment'}).click();
  const assessed=applicantPage.getByRole('status').filter({hasText:'Assessment submitted.'});
  await assessed.waitFor({timeout:15000});
