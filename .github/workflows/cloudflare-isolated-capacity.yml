@@ -33,6 +33,8 @@ jobs:
           JS
           npm run prebuild
           node scripts/cf-diagnostic-pack-font.mjs
+          python -m pip install --disable-pip-version-check 'fonttools==4.61.1'
+          python scripts/cf-build-fast-pdf-font.py
           npm run build:vinext
           test -f .cloudflare/output/v1/workers/default/worker.config.json
       - name: Materialize credential-free anonymous HTML for this exact build
@@ -87,6 +89,12 @@ jobs:
             assert.match(await response.text(),pattern,path);
             for(const headers of [
               {Cookie:"aerotech_probe=fixture"},
+              {Cookie:"aerotech_consent=%7B%7D; aerotech_employer_session=fixture"},
+              {Cookie:"aerotech_consent=%7B%7D; aerotech_employee_session=fixture"},
+              {Cookie:"aerotech_consent=%7B%7D; aerotech_applicant_session=fixture"},
+              {Cookie:"aerotech_consent=%7B%7D; aerotech_support_session=fixture"},
+              {Cookie:"aerotech_consent=%XX"},
+              {Cookie:"aerotech_consent=one; aerotech_consent=two"},
               {Authorization:"Bearer fixture"},
               {RSC:"1"},
               {"Next-Router-Prefetch":"1"},
@@ -96,6 +104,11 @@ jobs:
               assert.equal(sensitive.headers.has("x-aerotech-staging-path"),false,path+JSON.stringify(Object.keys(headers)));
             }
           }
+          const consent = await ask("/auth/login?role=employer", {headers:{Cookie:"aerotech_consent=%7B%22version%22%3A%22fixture%22%7D"}});
+          assert.equal(consent.status,200);
+          assert.equal(consent.headers.get("x-aerotech-staging-path"),"anonymous-static");
+          assert.match(consent.headers.get("cache-control")??"",/no-store/);
+          assert.equal(consent.headers.has("Set-Cookie"),false);
           assert.equal((await ask("/auth/login?role=employer&next=%2Fdashboard%2Femployer")).headers.has("x-aerotech-staging-path"),false);
           assert.equal((await ask("/__aerotech_diag_public__/pricing.html")).status,404);
           assert.equal((await ask("/api/diagnostic/cf-pdf")).status,401);

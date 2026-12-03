@@ -3,7 +3,7 @@ import vinext from "vinext/server/fetch-handler";
 
 const internalPrefix = "/__aerotech_diag_public__/";
 const blockHeaders = [
-  "cookie", "authorization", "rsc", "next-router-state-tree",
+  "authorization", "rsc", "next-router-state-tree",
   "next-router-prefetch", "next-router-segment-prefetch", "next-url",
   "next-action", "x-nextjs-data", "purpose", "sec-purpose", "range",
   "x-middleware-subrequest", "x-vinext-interception-context", "x-vinext-interception-id",
@@ -15,6 +15,10 @@ const protectedHeaders = [
 ];
 function getAnonymousVariant(req: Request, url: URL) {
   if (!["GET", "HEAD"].includes(req.method) || blockHeaders.some(name => req.headers.has(name))) return null;
+  const cookie = req.headers.get("cookie");
+  // Only the app's display preferences cookie, with the same encoding emitted by Next's serializer.
+  // No unknown, malformed, duplicate or session cookie is ever sent down the anonymous path.
+  if (cookie !== null && (cookie.length > 1024 || !/^aerotech_consent=(?:[a-zA-Z0-9_.~-]|%[a-fA-F0-9]{2})+$/.test(cookie))) return null;
   const mode = req.headers.get("sec-fetch-mode"), dest = req.headers.get("sec-fetch-dest");
   // undici/curl diagnostics have no browser destination; browser script fetches set "empty".
   if ((mode && mode !== "navigate" && !(mode === "cors" && !dest)) || (dest && dest !== "document")) return null;
