@@ -53,8 +53,8 @@ export function Carousel({slides}:{slides:{quote:string;attribution:string}[]}){
  useEffect(()=>{if(paused||reduced||slides.length<2)return;const timer=window.setInterval(()=>setIndex(i=>(i+1)%slides.length),6500);return()=>window.clearInterval(timer)},[paused,reduced,slides.length]);
  const move=(amount:number)=>setIndex(i=>(i+slides.length+amount)%slides.length);
  return <section aria-roledescription="carousel" aria-label="Aerotech perspectives" className="marketing-carousel" onMouseEnter={()=>setPaused(true)} onMouseLeave={()=>setPaused(false)} onFocusCapture={()=>setPaused(true)} onBlurCapture={e=>{if(!e.currentTarget.contains(e.relatedTarget))setPaused(false)}} onTouchStart={e=>{touch.current=e.touches[0]?.clientX??null}} onTouchEnd={e=>{if(touch.current===null)return;const distance=e.changedTouches[0].clientX-touch.current;if(Math.abs(distance)>40)move(distance<0?1:-1);touch.current=null}}>
-  <p className="marketing-eyebrow">Our approach</p><blockquote key={index}><p>{slides[index].quote}</p><footer>{slides[index].attribution}</footer></blockquote>
+  <p className="marketing-eyebrow">How it works</p><blockquote key={index}><p>{slides[index].quote}</p><footer>{slides[index].attribution}</footer></blockquote>
   <div className="marketing-carousel-controls"><button type="button" onClick={()=>move(-1)} aria-label="Previous perspective"><ChevronLeft size={18}/></button><div className="marketing-dots">{slides.map((s,i)=><button key={i} type="button" aria-label={'Show perspective '+(i+1)} aria-current={i===index?'true':undefined} onClick={()=>setIndex(i)}/>)}</div><button type="button" onClick={()=>move(1)} aria-label="Next perspective"><ChevronRight size={18}/></button></div>
-  <p className="marketing-carousel-note">Product principles, not customer endorsements.</p>
+  <p className="marketing-carousel-note">These examples describe Aerotech features. They are not customer quotes.</p>
  </section>
 }

@@ -12,7 +12,7 @@ async function newLocalContext(reducedMotion){
  await context.route('**/*',route=>new URL(route.request().url()).origin===local.origin ? route.continue() : route.abort('blockedbyclient'));
  return context;
 }
-const headings=['Your next chapter starts here.','Your workday. In one place.','Run your workforce in one place.'];
+const headings=['Find a job and track your applications.','Check your attendance, leave, and payslips.','Manage hiring, attendance, and payroll approvals.'];
 try{
  const context=await newLocalContext('no-preference'),page=await context.newPage();
  await page.clock.install();await page.goto('/');
@@ -27,7 +27,7 @@ try{
  await carousel.hover();await page.clock.runFor(14000);assert.equal(await current(),headings[1],'hover pauses');
  await page.mouse.move(0,0);await page.clock.runFor(7000);assert.equal(await current(),headings[2],'rotation resumes after hover');
  await page.clock.runFor(7000);assert.equal(await current(),headings[0],'rotation wraps');
- await carousel.getByRole('link',{name:'Find your next role'}).focus();await page.clock.runFor(14000);assert.equal(await current(),headings[0],'keyboard focus pauses');
+ await carousel.getByRole('link',{name:'Create a free job seeker account'}).focus();await page.clock.runFor(14000);assert.equal(await current(),headings[0],'keyboard focus pauses');
  await unfocus();await page.clock.runFor(7000);assert.equal(await current(),headings[1]);
  await page.getByRole('button',{name:'Employers',exact:true}).click();await unfocus();await page.clock.runFor(14000);assert.equal(await current(),headings[2],'manual navigation stays selected');
  await page.getByRole('button',{name:'Next workspace slide',exact:true}).focus();await page.keyboard.press('Enter');assert.equal(await page.getByRole('button',{name:'Next workspace slide',exact:true}).evaluate(e=>e===document.activeElement),true,'manual arrows retain keyboard focus');
