@@ -8,9 +8,9 @@ const database=new PGlite();
 const query=async(sql,args=[])=>{const result=await database.query(sql,args);return {...result,rowCount:result.rows.length||result.affectedRows||0}};
 class Pool{query=query;async connect(){return {query,release(){}}}async end(){}}
 const tenant=randomUUID(),other=randomUUID(),job=randomUUID(),draft=randomUUID(),foreignJob=randomUUID();
-let role='employer',company=tenant;
+let role='employer',company=tenant,applicant=null;
 mock.module('../src/lib/employer-session.ts',{namedExports:{db:()=>new Pool(),currentEmployer:async()=>role==='employer'?company:null}});
-mock.module('../src/lib/applicant-session.ts',{namedExports:{currentApplicant:async()=>null}});
+mock.module('../src/lib/applicant-session.ts',{namedExports:{currentApplicant:async()=>role==='applicant'?applicant:null}});
 for(const match of readFileSync('scripts/migrate.mjs','utf8').matchAll(/"(\d{3}_[^"]+\.sql)"/g))await database.exec(readFileSync('database/'+match[1],'utf8'));
 for(const [id,name]of [[tenant,'Disposable company'],[other,'Foreign company']]){
  await query("INSERT INTO employer_accounts(id,company_name,company_email,admin_first_name,admin_last_name,phone,country,password_hash) VALUES($1,$2,$3,'Test','Owner','000','Nigeria','disposable')",[id,name,id+'@example.invalid']);
@@ -21,10 +21,12 @@ const applications=[];
 for(let i=0;i<45;i++){
  const person=randomUUID(),id=randomUUID(),stage=i<25?'screening':i<30?'shortlisted':i<34?'interview':i<38?'offer':i<41?'hired':'rejected';
  await query("INSERT INTO applicant_accounts(id,first_name,last_name,email,phone,password_hash) VALUES($1,$2,'Candidate',$3,'000','disposable')",[person,'Person '+String(i).padStart(2,'0'),'candidate'+i+'@example.invalid']);
- await query("INSERT INTO ats_applications(id,job_id,applicant_id,stage,cv_text,assessment_score,created_at) VALUES($1,$2,$3,$4,'CV uploaded: fixture.pdf',80,NOW()-$5::int*INTERVAL '1 minute')",[id,job,person,stage,i]);applications.push({id,stage});
+ await query("INSERT INTO ats_applications(id,job_id,applicant_id,stage,cv_text,assessment_score,created_at) VALUES($1,$2,$3,$4,'CV uploaded: fixture.pdf',80,NOW()-$5::int*INTERVAL '1 minute')",[id,job,person,stage,i]);applications.push({id,stage,person});
  await query("INSERT INTO ats_events(id,application_id,stage,message) VALUES($1,$2,$3,'Disposable event')",[randomUUID(),id,stage]);
 }
 const ats=await import('../src/app/api/ats/route.ts');
+const {searchJobs}=await import('../src/lib/job-search.ts');
+const {applicantMatches,assessmentPending}=await import('../src/lib/applicant-tracking.ts');
 const get=async(params='')=>{const response=await ats.GET(new Request('https://app.example.invalid/api/ats?view=employer&candidate_limit=20'+params));assert.equal(response.status,200);return response.json()};
 const post=body=>ats.POST(new Request('https://app.example.invalid/api/ats',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}));
 try{
@@ -35,6 +37,19 @@ try{
  assert.equal((await get('&candidate_q=Person%2004')).pagination.total,1);
  assert.equal((await get('&candidate_job='+draft)).pagination.total,0);
  assert.equal((await(await ats.GET(new Request('https://app.example.invalid/api/ats?view=employer&candidate_limit=999'))).json()).pagination.limit,50);
+ const mergedSearch=await searchJobs({q:'ENGINEER disposable lagos'});
+ assert.equal(mergedSearch.total,1);
+ assert.equal(mergedSearch.jobs[0].id,job);
+ assert.equal((await searchJobs({q:'Disposable company',location:'Nigeria',type:'Full-time'})).total,1);
+ assert.equal((await searchJobs({q:'Disposable company',type:'Part-time'})).total,0);
+ assert.equal((await searchJobs({q:'%'})).total,0,'SQL wildcards are literal user input');
+ assert.equal((await searchJobs({q:'Designer'})).total,0,'Draft roles remain private');
+ const match={id:'demo',title:'QA Lead',company_name:'Example Studio',stage:'assessment',assessment_score:null};
+ const filter={section:'assessments',filter:'all',query:'studio qa'};
+ assert.equal(applicantMatches(match,filter),true);
+ assert.equal(applicantMatches(match,{...filter,applicationId:'another'}),false);
+ assert.equal(assessmentPending({...match,assessment_score:0}),false,'A zero score represents completion');
+ assert.equal(applicantMatches({...match,stage:'hired'},{...filter,section:'applications',filter:'active'}),false);
  const id=applications[0].id;
  assert.equal((await post({action:'update',id,stage:'shortlisted',checks_passed:true,expected_stage:'screening'})).status,200);
  assert.equal((await get()).summary.review,24);
@@ -48,10 +63,28 @@ try{
  assert.equal((await post({action:'update',id,stage:'interview',expected_stage:'interview',interview_at:new Date(Date.now()+7200000).toISOString()})).status,200);
  const rescheduled=(await get('&candidate_id='+id)).applications[0];assert.notEqual(rescheduled.interview_room_id,candidate.interview_room_id);assert.equal(rescheduled.interview_completed_at,null);assert.equal(rescheduled.interview_active,true);
  assert.equal((await post({action:'update',id,stage:'offer',expected_stage:'interview',feedback:'Offer recorded for the agreed role.'})).status,200);
- assert.equal((await post({action:'update',id,stage:'hired',expected_stage:'offer'})).status,200);
+ const hire=await post({action:'update',id,stage:'hired',expected_stage:'offer'});assert.equal(hire.status,200);const hirePayload=await hire.json();
  assert.equal((await query("SELECT COUNT(*)::int AS n FROM collaboration_jobs WHERE kind='employee_activation'")).rows[0].n,1,'Hiring queues one activation delivery');
- const employee=(await query('SELECT employee_id FROM ats_applications WHERE id=$1',[id])).rows[0].employee_id;assert.ok(employee);
+ const employee=(await query('SELECT employee_id FROM ats_applications WHERE id=$1',[id])).rows[0].employee_id;assert.ok(employee);assert.equal(hirePayload.employeeId,employee);
  assert.equal((await post({action:'update',id,stage:'hired',expected_stage:'offer'})).status,409);assert.equal((await query('SELECT COUNT(*)::int AS n FROM workforce_employees')).rows[0].n,1);
- company=other;assert.equal((await get('&candidate_id='+id)).pagination.total,0);assert.equal((await post({action:'update',id,stage:'rejected'})).status,404);role='employee';assert.equal((await ats.GET(new Request('https://app.example.invalid/api/ats?view=employer&candidate_limit=20'))).status,401);
- console.log('PASS recruitment: bounded pagination, search, job/stage filters, accurate summaries, minimal payload, employer checks, private interview creation, recorded feedback, hire creation, stale-update denial and tenant isolation. Production writes: 0.');
+ company=other;assert.equal((await get('&candidate_id='+id)).pagination.total,0);assert.equal((await post({action:'update',id,stage:'rejected'})).status,404);
+ const offer=applications.find(a=>a.stage==='offer');
+ role='applicant';applicant=applications[1].person;
+ assert.equal((await post({action:'accept_offer',id:offer.id,confirm:true})).status,404,'Only the offer owner may accept');
+ applicant=offer.person;
+ const selectedRole=await ats.GET(new Request('https://app.example.invalid/api/ats?view=jobs&job_id='+job));
+ assert.equal(selectedRole.status,200);
+ assert.deepEqual((await selectedRole.json()).jobs.map(j=>j.id),[job]);
+ assert.equal((await post({action:'accept_offer',id:offer.id,confirm:false})).status,409);
+ const accepted=await post({action:'accept_offer',id:offer.id,confirm:true});assert.equal(accepted.status,200);assert.deepEqual(await accepted.json(),{ok:true});
+ const again=await post({action:'accept_offer',id:offer.id,confirm:true});assert.equal(again.status,200);assert.deepEqual(await again.json(),{ok:true,reused:true});
+ const row=(await query('SELECT stage,employee_id FROM ats_applications WHERE id=$1',[offer.id])).rows[0];
+ assert.equal(row.stage,'hired');assert.ok(row.employee_id);
+ assert.equal((await query("SELECT COUNT(*)::int AS n FROM employee_onboarding_tasks WHERE employee_id=$1 AND employer_id=$2",[row.employee_id,tenant])).rows[0].n,3);
+ assert.equal((await query("SELECT COUNT(*)::int AS n FROM collaboration_jobs WHERE kind='employee_activation' AND payload->>'employee'=$1",[row.employee_id])).rows[0].n,1);
+ assert.equal((await query("SELECT COUNT(*)::int AS n FROM ats_events WHERE application_id=$1 AND stage='hired'",[offer.id])).rows[0].n,1);
+ const tracking=await ats.GET(new Request('https://app.example.invalid/api/ats?view=applicant'));assert.equal(tracking.status,200);assert.match(tracking.headers.get('cache-control'),/no-store/);
+ const tracker=await tracking.json();assert.equal(tracker.jobs.length,0);assert.equal(tracker.applications.length,1);assert.equal(tracker.applications[0].stage,'hired');assert.equal('employee_id' in tracker.applications[0],false);
+ role='employee';assert.equal((await ats.GET(new Request('https://app.example.invalid/api/ats?view=employer&candidate_limit=20'))).status,401);
+ console.log('PASS recruitment: bounded pagination, search, job/stage filters, accurate summaries, minimal payload, employer checks, private interview creation, recorded feedback, hire creation, applicant offer acceptance and retry, activation queue, onboarding enrollment, stale-update denial and tenant isolation. Production writes: 0.');
 }finally{await database.close()}

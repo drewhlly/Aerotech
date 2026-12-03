@@ -9,7 +9,7 @@ try{
  const publicContext=await browser.newContext({baseURL:origin});const page=await publicContext.newPage();page.on('pageerror',e=>failures.push(e.message));
  for(const width of [360,768,1440]){
   await page.setViewportSize({width,height:1000});await page.goto('/');
-  for(const [name,heading] of [['Applicants','Your next chapter starts here.'],['Employees','Your workday. In one place.'],['Employers','Bring your people together.']]){
+  for(const [name,heading] of [['Applicants','Your next chapter starts here.'],['Employees','Your workday. In one place.'],['Employers','Run your workforce in one place.']]){
    await page.getByRole('button',{name,exact:true}).click();await page.getByRole('heading',{name:heading,exact:true}).waitFor();
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'landing overflow '+width+' '+name);
   }

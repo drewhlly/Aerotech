@@ -1,6 +1,8 @@
 "use client";
 
 import CountrySelect from "@/components/country-select";
+import PlanComparison from "@/components/plan-comparison";
+import {companyEnquiryUrl, WALKTHROUGH_URL} from "@/lib/customer-enquiry";
 import Link from "next/link";
 import { Check, Crown, Sparkles, ShieldCheck } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -39,7 +41,7 @@ export default function PricingPage({billingLive}:{billingLive:boolean}) {
 
         <p className="mt-8 text-center text-sm text-slate-600">Select your billing country to see published prices. Countries without published local prices require a quote.</p>
 
-        <label className="mx-auto mt-6 block max-w-sm text-sm">Select country<CountrySelect className="aero-input mt-2" codeValues value={normalizeCountry(country)} onChange={e=>{setCountry(e.target.value);try{localStorage.setItem('aerotech_employer_country',e.target.value)}catch{}}}/></label>
+        <div className="mx-auto mt-6 max-w-sm text-sm"><label className="block" htmlFor="pricing-country">Select country</label><CountrySelect id="pricing-country" className="aero-input mt-2" codeValues value={normalizeCountry(country)} onChange={e=>{setCountry(e.target.value);try{localStorage.setItem('aerotech_employer_country',e.target.value)}catch{}}}/></div>
         <section className="mt-12">
           <div className="mb-6">
             <h2 className="text-2xl font-bold text-slate-950">
@@ -66,7 +68,7 @@ export default function PricingPage({billingLive}:{billingLive:boolean}) {
                 >
                   {planId === "professional" && (
                     <div className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-slate-950 px-4 py-1 text-xs font-bold text-white">
-                      MOST POPULAR
+                      FOR GROWING TEAMS
                     </div>
                   )}
 
@@ -107,11 +109,19 @@ export default function PricingPage({billingLive}:{billingLive:boolean}) {
                     ))}
                   </ul>
 
-                  {planId === 'enterprise' || regionalPrice(plan,country).amount === null ? <Link href="/contact?subject=sales" className="aero-button mt-auto bg-slate-950 text-white">{planId==='enterprise'?'Contact sales':'Request local pricing'}</Link> : billingLive ? <Link href={'/pricing/checkout?'+new URLSearchParams({type:'employer',plan:planId,country:normalizeCountry(country)})} className="aero-button mt-auto bg-slate-950 text-white">Choose {plan.name}</Link> : <div className="mt-auto"><button disabled className="aero-button w-full bg-slate-200 text-slate-700">Coming soon</button><Link href="/contact?subject=sales" className="mt-3 block text-center text-sm font-semibold text-blue-700">Contact us for launch access</Link></div>}
+                  {planId === 'enterprise' || regionalPrice(plan,country).amount === null ? <Link href={companyEnquiryUrl("pricing", planId, normalizeCountry(country))} className="aero-button mt-auto bg-slate-950 text-white">{planId==='enterprise'?'Contact sales':'Request local pricing'}</Link> : billingLive ? <Link href={'/pricing/checkout?'+new URLSearchParams({type:'employer',plan:planId,country:normalizeCountry(country)})} className="aero-button mt-auto bg-slate-950 text-white">Choose {plan.name}</Link> : <div className="mt-auto"><button disabled className="aero-button w-full bg-slate-200 text-slate-700">Coming soon</button><Link href={companyEnquiryUrl("sales", planId, normalizeCountry(country))} className="mt-3 block text-center text-sm font-semibold text-blue-700">Contact us for launch access</Link></div>}
 
                 </div>
               );
             })}
+          </div>
+          <PlanComparison />
+          <div className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 sm:p-7">
+            <div><h2 className="text-lg font-bold">Need help deciding?</h2><p className="mt-2 text-sm leading-6 text-slate-600">See a workflow with your HR team or manage your existing subscription from your employer workspace.</p></div>
+            <div className="flex flex-wrap gap-3">
+              <Link href={WALKTHROUGH_URL} className="aero-button border border-slate-300 text-slate-950">Request a walkthrough</Link>
+              <Link href="/dashboard/employer/billing/plans" className="aero-button border border-slate-300 text-slate-950">Manage company plan</Link>
+            </div>
           </div>
         </section>
 

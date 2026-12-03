@@ -8,7 +8,7 @@ let employee=null;
 const query=async(sql,args=[])=>{const r=await database.query(sql,args);return {...r,rowCount:r.rows.length||r.affectedRows||0}};
 mock.module(new URL('../src/lib/employee-auth.ts',import.meta.url).href,{namedExports:{currentEmployee:async()=>employee}});
 mock.module(new URL('../src/lib/employer-session.ts',import.meta.url).href,{namedExports:{db:()=>({query,end:async()=>{}})}});
-await database.exec(`CREATE TABLE payroll_stage_approvers(employer_id uuid,employee_id uuid,stage text);CREATE TABLE payroll_runs(id uuid,employer_id uuid,payroll_month date,status text,gross_total numeric,deduction_total numeric,net_total numeric,created_at timestamptz DEFAULT NOW());`);
+await database.exec(`CREATE TABLE payroll_stage_approvers(employer_id uuid,employee_id uuid,stage text);CREATE TABLE payroll_runs(id uuid,employer_id uuid,payroll_month date,status text,gross_total numeric,deduction_total numeric,net_total numeric,created_at timestamptz DEFAULT NOW());CREATE TABLE payroll_stage_reviews(employer_id uuid,run_id uuid,stage text,decision text,reviewed_at timestamptz DEFAULT NOW());`);
 const api=await import('../src/app/api/employee/payroll/review/route.ts');
 const access=await import('../src/lib/employee-approval-access.ts');
 assert.equal((await api.GET()).status,401);
@@ -17,7 +17,8 @@ for(const body of [null,{runId:id,decision:'approved',note:123},{runId:id,decisi
 assert.equal((await api.GET()).status,403);assert.deepEqual(await access.employeeApprovalStages(employee),[]);
 await query("INSERT INTO payroll_stage_approvers VALUES($1,$2,'finance')",[company,id]);
 await query("INSERT INTO payroll_runs(id,employer_id,payroll_month,status,gross_total,deduction_total,net_total) VALUES($1,$2,'2026-10-01','awaiting_finance',100,10,90),($3,$3,'2026-10-01','awaiting_finance',200,20,180)",[id,company,other]);
-const response=await api.GET();assert.equal(response.status,200);assert.equal((await response.json()).awaitingReview.length,1);assert.deepEqual(await access.employeeApprovalStages(employee),['finance']);
+await query("INSERT INTO payroll_stage_reviews(employer_id,run_id,stage,decision) VALUES($1,$2,'hr','approved'),($3,$2,'ceo','rejected')",[company,id,other]);
+const response=await api.GET();assert.equal(response.status,200);const reviewRuns=(await response.json()).awaitingReview;assert.equal(reviewRuns.length,1);assert.deepEqual(reviewRuns[0].reviews.map(review=>review.stage),['hr']);assert.deepEqual(await access.employeeApprovalStages(employee),['finance']);
 employee={id,employer_id:other};assert.equal((await api.GET()).status,403);assert.deepEqual(await access.employeeApprovalStages(employee),[]);
 await database.exec('CREATE TABLE employee_sessions(token_hash text,employee_id uuid,expires_at timestamptz);CREATE TABLE workforce_employees(id uuid,employer_id uuid,manager_employee_id uuid,employment_status text);');
 await database.exec("CREATE TABLE company_subscriptions(employer_id uuid,status text,paid_until timestamptz,reference TEXT)");

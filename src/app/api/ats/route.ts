@@ -28,13 +28,13 @@ export async function GET(request:Request){
  const pool=db();try{
  await expireJobs(pool);
  if(!employer&&!applicant){const r=await pool.query("SELECT j.id,j.title,j.location,j.country,j.employment_type,e.company_name FROM ats_jobs j JOIN employer_accounts e ON e.id=j.employer_id WHERE j.status='published' AND j.expires_at>NOW() AND (j.deadline IS NULL OR j.deadline>NOW()) ORDER BY j.created_at DESC");return NextResponse.json({jobs:r.rows,applications:[]})}
- const jobs=await pool.query(`SELECT j.*,e.company_name FROM ats_jobs j JOIN employer_accounts e ON e.id=j.employer_id WHERE ${employer?"j.employer_id=$1 AND ($2::text IS NOT NULL AND j.id::text=$2 OR $2::text IS NULL AND (CASE $3::text WHEN 'drafts' THEN j.status='draft' WHEN 'history' THEN j.status IN ('closed','expired','archived') ELSE j.status='published' AND j.expires_at>NOW() AND (j.deadline IS NULL OR j.deadline>NOW()) END))":"j.status='published' AND j.expires_at>NOW() AND (j.deadline IS NULL OR j.deadline>NOW())"} ORDER BY j.created_at DESC`,employer?[employer,selectedJob,vacancies]:[]);
+ const jobs=applicant&&view==='applicant'?{rows:[]}:await pool.query(`SELECT j.*,e.company_name FROM ats_jobs j JOIN employer_accounts e ON e.id=j.employer_id WHERE ${employer?"j.employer_id=$1 AND ($2::text IS NOT NULL AND j.id::text=$2 OR $2::text IS NULL AND (CASE $3::text WHEN 'drafts' THEN j.status='draft' WHEN 'history' THEN j.status IN ('closed','expired','archived') ELSE j.status='published' AND j.expires_at>NOW() AND (j.deadline IS NULL OR j.deadline>NOW()) END))":"j.status='published' AND j.expires_at>NOW() AND (j.deadline IS NULL OR j.deadline>NOW()) AND ($1::text IS NULL OR j.id::text=$1)"} ORDER BY j.created_at DESC`,employer?[employer,selectedJob,vacancies]:[selectedJob]);
  if(employer&&params.has('candidate_limit'))return NextResponse.json({jobs:jobs.rows,...await employerPipeline(pool,employer,params)},{headers:{'Cache-Control':'private, no-store'}});
  if(!employer)for(const j of jobs.rows){j.questions=j.questions.map((q:Question)=>({prompt:q.prompt,options:q.options}));delete j.assessment_review_notes;}
  let applications:Record<string,unknown>[]=[];
  if(employer||applicant){const r=await pool.query(`SELECT a.*,m.starts_at+m.duration_minutes*INTERVAL '1 minute' AS interview_end_at,COALESCE((${activeMeeting}),FALSE) AS interview_active,(SELECT s.id FROM workforce_submissions s WHERE s.application_id=a.id AND s.title='Application CV' ORDER BY s.created_at DESC LIMIT 1) AS cv_document_id,j.title,j.questions,e.company_name,p.first_name,p.last_name,p.email,COALESCE((SELECT jsonb_agg(jsonb_build_object('stage',v.stage,'message',v.message,'created_at',v.created_at) ORDER BY v.created_at) FROM ats_events v WHERE v.application_id=a.id),'[]') AS events FROM ats_applications a JOIN ats_jobs j ON j.id=a.job_id JOIN employer_accounts e ON e.id=j.employer_id JOIN applicant_accounts p ON p.id=a.applicant_id LEFT JOIN meet_rooms m ON m.id=a.interview_room_id AND m.employer_id=j.employer_id WHERE ${employer?'j.employer_id=$1':'a.applicant_id=$1'} ORDER BY a.created_at DESC`,[employer||applicant]);applications=r.rows;
- if(!employer)for(const a of applications){const policy=publicAssessmentPolicy(a.assessment_policy);a.questions=policy?.questions||(a.questions as Question[]).map(q=>({prompt:q.prompt,options:q.options}));a.assessment_policy=policy;delete a.answers;}}
- return NextResponse.json({jobs:jobs.rows,applications});
+ if(!employer)for(const a of applications){const policy=publicAssessmentPolicy(a.assessment_policy);a.questions=policy?.questions||(a.questions as Question[]).map(q=>({prompt:q.prompt,options:q.options}));a.assessment_policy=policy;delete a.answers;delete a.employee_id;}}
+ return NextResponse.json({jobs:jobs.rows,applications},{headers:{'Cache-Control':'private, no-store'}});
  }catch{return bad('Recruitment data unavailable. Please retry.',503)}finally{await pool.end()}
 }
 export async function POST(request:Request){
@@ -80,7 +80,11 @@ export async function POST(request:Request){
  const record=await c.query('SELECT a.*,j.employer_id,j.questions,j.title,j.department,j.location,p.first_name,p.last_name,p.email,p.phone FROM ats_applications a JOIN ats_jobs j ON j.id=a.job_id JOIN applicant_accounts p ON p.id=a.applicant_id LEFT JOIN meet_rooms m ON m.id=a.interview_room_id AND m.employer_id=j.employer_id WHERE a.id=$1 FOR UPDATE OF a',[b.id]);
  const a=record.rows[0];if(!a||employer&&a.employer_id!==employer||applicant&&a.applicant_id!==applicant)return bad('Application not found',404);
  let stage=a.stage;let message='';
- if(b.action==='accept_offer'){if(!applicant||a.stage!=='offer'||b.confirm!==true)return bad('A confirmed offer is required',409);stage='hired';message='Applicant accepted the employer offer. Onboarding started.';
+ if(b.action==='accept_offer'){
+  if(!applicant||b.confirm!==true)return bad('A confirmed offer is required',409);
+  if(a.stage==='hired'&&a.employee_id){await c.query('COMMIT');return NextResponse.json({ok:true,reused:true});}
+  if(a.stage!=='offer')return bad('A confirmed offer is required',409);
+  stage='hired';message='Applicant accepted the employer offer. Onboarding started.';
  }else if(b.action==='assessment'){
  if(!applicant)return bad('Applicant access required',403);if(a.assessment_score!==null){if(JSON.stringify(a.answers)===JSON.stringify(b.answers)){await c.query('COMMIT');return NextResponse.json({ok:true,reused:true});}return bad('Assessment complete. Contact support for review.',409);}if(a.stage!=='assessment')return bad('Assessment is not available',409);
  const policy=assessmentPolicy(a.assessment_policy);const q=policy?.questions||a.questions as Question[];
@@ -102,11 +106,12 @@ export async function POST(request:Request){
  if(stage==='interview'&&(newlyScheduled||!a.interview_room_id))await scheduleInterview(c,employer,a.id,a.interview_room_id,a.title,b.interview_at);
  if(stage!=='interview'&&a.interview_room_id)await retireInterview(c,employer,a.interview_room_id,'cancelled');
  }else return bad('Unknown action');
- if(stage==='hired'&&!a.employee_id){await assertEmployeeCapacity(c,a.employer_id,a.email);const employeeId=randomUUID();const e=await c.query("INSERT INTO workforce_employees(id,employer_id,first_name,last_name,email,phone,job_title,department,location,hire_date) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,CURRENT_DATE) ON CONFLICT(employer_id,email) DO UPDATE SET updated_at=NOW() RETURNING id",[employeeId,a.employer_id,a.first_name,a.last_name,a.email,a.phone,a.title,a.department,a.location]);await c.query('UPDATE ats_applications SET employee_id=$1 WHERE id=$2',[e.rows[0].id,a.id]);}
+ let employeeId: string|null=a.employee_id;
+ if(stage==='hired'&&!employeeId){await assertEmployeeCapacity(c,a.employer_id,a.email);const newEmployeeId=randomUUID();const e=await c.query("INSERT INTO workforce_employees(id,employer_id,first_name,last_name,email,phone,job_title,department,location,hire_date) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,CURRENT_DATE) ON CONFLICT(employer_id,email) DO UPDATE SET updated_at=NOW() RETURNING id",[newEmployeeId,a.employer_id,a.first_name,a.last_name,a.email,a.phone,a.title,a.department,a.location]);employeeId=e.rows[0].id;await c.query('UPDATE ats_applications SET employee_id=$1 WHERE id=$2',[employeeId,a.id]);}
 
- if(stage==='hired'){await enrollWorkflows(c,a.employer_id);const hired=await c.query('SELECT employee_id FROM ats_applications WHERE id=$1',[a.id]);if(hired.rows[0]?.employee_id)await queueEmployeeActivation(c,a.employer_id,hired.rows[0].employee_id,'hire:'+a.id);}
+ if(stage==='hired'&&employeeId){await enrollWorkflows(c,a.employer_id);await queueEmployeeActivation(c,a.employer_id,employeeId,'hire:'+a.id);}
  await c.query('UPDATE ats_applications SET stage=$1 WHERE id=$2',[stage,a.id]);
  await c.query('INSERT INTO ats_events(id,application_id,stage,message) VALUES($1,$2,$3,$4)',[randomUUID(),a.id,stage,message]);
- await c.query('COMMIT');return NextResponse.json({ok:true});
+ await c.query('COMMIT');return NextResponse.json({ok:true,...(employer&&stage==='hired'&&employeeId?{employeeId}:{})});
  }catch(e){await c.query('ROLLBACK');if(e instanceof JobRateLimitError)return bad(e.message,429);if(e instanceof JobPolicyError)return bad(e.message,422);return bad((e as {code?:string}).code==='23505'?'You have already applied for this job.':'Unable to save recruitment changes',409)}finally{await c.query('ROLLBACK').catch(()=>{});c.release();await pool.end()}
 }

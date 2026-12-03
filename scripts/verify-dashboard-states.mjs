@@ -72,6 +72,26 @@ try{
   await page.unroute(hiringRoute);
  }
 
+ // Click the KPI and payroll links as an employer, not only compare their hrefs.
+ const overviewLinks = [
+  ['Total employees', '/dashboard/employer/employees', 'Employees'],
+  ['Active employees', '/dashboard/employer/employees', 'Employees'],
+  ['New hires this month', '/dashboard/employer/onboarding', 'Company workflow settings'],
+  ['Pending requests', '/dashboard/employer/requests', 'Employee requests'],
+  ['Open vacancies', '/dashboard/employer/recruitment', 'Recruitment'],
+ ];
+ for (const [label, destination, heading] of overviewLinks) {
+  await page.goto('/dashboard/employer');
+  await page.getByRole('link').filter({ has: page.getByText(label, { exact: true }) }).click();
+  await page.waitForURL((url) => url.pathname === destination);
+  await page.getByRole('heading', { name: heading, exact: true }).waitFor();
+ }
+ await page.goto('/dashboard/employer');
+ await page.getByRole('link', { name: 'Review payroll', exact: true }).click();
+ await page.waitForURL((url) => url.pathname === '/dashboard/employer/payroll');
+ await page.getByRole('heading', { name: 'Payroll', exact: true }).waitFor();
+ console.log('PASS Employer dashboard workforce, onboarding, requests, hiring and payroll navigation');
+
  for(const path of routes){
   const row={route:path,role:'employer',loading:null,error:null,empty:null,api:[]},responses=new Map();
   const capture=async response=>{if(response.url().startsWith(base+'/api/')&&response.request().method()==='GET'&&response.ok()){try{responses.set(response.url(),await response.json())}catch{}}};

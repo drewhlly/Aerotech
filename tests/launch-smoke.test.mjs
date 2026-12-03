@@ -4,8 +4,11 @@ import { readFileSync, existsSync } from "node:fs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
-test("employer signup is reachable from the home page", () => {
-  assert.ok(read("src/app/(public)/page.tsx").includes("/auth/signup/employer"));
+test("the home page offers an employer walkthrough and a separate employer signup", () => {
+  const home = read("src/app/(public)/page.tsx");
+  assert.match(home, /href=\{WALKTHROUGH_URL\}[^>]*>Request an employer walkthrough/);
+  assert.match(home, /href="\/auth\/signup\/employer"[^>]*>Create an employer account/);
+  assert.ok(existsSync(new URL("../src/app/(public)/contact/page.tsx", import.meta.url)));
   assert.ok(existsSync(new URL("../src/app/auth/signup/employer/page.tsx", import.meta.url)));
 });
 
