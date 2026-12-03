@@ -33,8 +33,8 @@ let loading: Promise<FaceApi> | null = null;
 export function loadFaceModels() {
   if (!loading)
     loading = (async () => {
-      const url = "/models/face-api.esm.js";
-      const api = (await import(/* webpackIgnore: true */ url)) as FaceApi;
+      const url = new URL("/models/face-api.esm.js", window.location.origin).href;
+      const api = (await import(/* webpackIgnore: true */ /* @vite-ignore */ url)) as FaceApi;
       await Promise.all(
         [
           api.nets.tinyFaceDetector,

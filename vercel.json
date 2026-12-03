@@ -32,5 +32,10 @@
       "path": "/api/cron/workflows",
       "schedule": "0 6 * * *"
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "test/cloudflare-diagnostic-20261203": false
+    }
+  }
 }
