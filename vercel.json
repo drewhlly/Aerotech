@@ -1,6 +1,10 @@
 {
   "crons": [
     {
+      "path": "/api/cron/payment-confirmations",
+      "schedule": "*/10 * * * *"
+    },
+    {
       "path": "/api/cron/hr-birthdays",
       "schedule": "0 7 * * *"
     },
