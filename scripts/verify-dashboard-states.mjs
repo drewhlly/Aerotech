@@ -16,6 +16,82 @@ const page=await context.newPage();
 const routes=['/dashboard/employer/recruitment','/dashboard/employer/employees','/dashboard/employer/training','/dashboard/employer/hr/attendance','/dashboard/employer/payroll','/dashboard/employer/compliance','/dashboard/employer/hr/assets','/dashboard/employer/hr/tasks','/dashboard/employer/hr/disciplinary','/dashboard/employer/hr/goals','/dashboard/employer/hr/lifecycle/documents','/dashboard/employer/reports','/dashboard/employer/requests','/dashboard/employer/onboarding','/dashboard/employer/performance','/dashboard/employer/payroll/pay','/dashboard/employer/notifications','/dashboard/employer/exits'];
 const results=[];
 try{
+ const overviewRoute = '**/api/employer/overview';
+ const hiringRoute = '**/api/ats?view=employer';
+ const workforceCard = page.getByRole('link').filter({ has: page.getByText('Total employees', { exact: true }) });
+ const hiringCard = page.getByRole('link').filter({ has: page.getByText('Open vacancies', { exact: true }) });
+ let workforceRequests = 0;
+ let hiringRequests = 0;
+ const workforceLoading = Promise.withResolvers();
+ const workforceRetryLoading = Promise.withResolvers();
+
+ await page.route(overviewRoute, async route => {
+  workforceRequests += 1;
+  if (workforceRequests === 1) {
+   await workforceLoading.promise;
+   await route.fulfill({ status: 503, body: 'Service unavailable' });
+   return;
+  }
+  await workforceRetryLoading.promise;
+  await route.fulfill({ json: { employees: { total: 0, active: 0 }, pendingRequests: 0, newHires: 0, payroll: null } });
+ });
+ await page.route(hiringRoute, async route => {
+  hiringRequests += 1;
+  await route.fulfill({ json: { jobs: [], applications: [] } });
+ });
+
+ try {
+  await page.goto('/dashboard/employer');
+  const loading = page.getByText('Loading workforce overview…', { exact: true });
+  await loading.waitFor();
+  await workforceCard.getByText('—', { exact: true }).waitFor();
+  await hiringCard.getByText('0', { exact: true }).waitFor();
+  workforceLoading.resolve();
+
+  const outage = page.getByRole('alert').filter({ hasText: 'Some dashboard information is unavailable.' });
+  await outage.waitFor();
+  await workforceCard.getByText('—', { exact: true }).waitFor();
+  await page.getByText('Payroll overview unavailable.', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Retry dashboard' }).click();
+  await loading.waitFor();
+  await hiringCard.getByText('0', { exact: true }).waitFor();
+  workforceRetryLoading.resolve();
+
+  await workforceCard.getByText('0', { exact: true }).waitFor();
+  await page.getByText('No payroll runs recorded yet.', { exact: true }).waitFor();
+  await outage.waitFor({ state: 'hidden' });
+  assert.equal(await workforceCard.getAttribute('href'), '/dashboard/employer/employees');
+  assert.equal(await hiringCard.getAttribute('href'), '/dashboard/employer/recruitment');
+  assert.equal(workforceRequests, 2, 'Retry reloads the failed workforce request');
+  assert.equal(hiringRequests, 1, 'Retry leaves the healthy hiring request alone');
+  console.log('PASS Employer overview distinguishes loading, unavailable and zero counts and retries independently');
+ } finally {
+  workforceLoading.resolve();
+  workforceRetryLoading.resolve();
+  await page.unroute(overviewRoute);
+  await page.unroute(hiringRoute);
+ }
+
+ // Click the KPI and payroll links as an employer, not only compare their hrefs.
+ const overviewLinks = [
+  ['Total employees', '/dashboard/employer/employees', 'Employees'],
+  ['Active employees', '/dashboard/employer/employees', 'Employees'],
+  ['New hires this month', '/dashboard/employer/onboarding', 'Company workflow settings'],
+  ['Pending requests', '/dashboard/employer/requests', 'Employee requests'],
+  ['Open vacancies', '/dashboard/employer/recruitment', 'Recruitment'],
+ ];
+ for (const [label, destination, heading] of overviewLinks) {
+  await page.goto('/dashboard/employer');
+  await page.getByRole('link').filter({ has: page.getByText(label, { exact: true }) }).click();
+  await page.waitForURL((url) => url.pathname === destination);
+  await page.getByRole('heading', { name: heading, exact: true }).waitFor();
+ }
+ await page.goto('/dashboard/employer');
+ await page.getByRole('link', { name: 'Review payroll', exact: true }).click();
+ await page.waitForURL((url) => url.pathname === '/dashboard/employer/payroll');
+ await page.getByRole('heading', { name: 'Payroll', exact: true }).waitFor();
+ console.log('PASS Employer dashboard workforce, onboarding, requests, hiring and payroll navigation');
+
  for(const path of routes){
   const row={route:path,role:'employer',loading:null,error:null,empty:null,api:[]},responses=new Map();
   const capture=async response=>{if(response.url().startsWith(base+'/api/')&&response.request().method()==='GET'&&response.ok()){try{responses.set(response.url(),await response.json())}catch{}}};

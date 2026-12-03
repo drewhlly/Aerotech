@@ -1,2 +1,6 @@
 import RecruitmentWorkspace from '@/components/recruitment-workspace';
-export default function Page(){return <RecruitmentWorkspace mode="applicant"/>}
+
+export default async function Page({ searchParams }: { searchParams: Promise<{ application?: string | string[] }> }) {
+  const { application } = await searchParams;
+  return <RecruitmentWorkspace mode="applicant" applicantSection="assessments" applicationId={typeof application === 'string' ? application : undefined}/>;
+}

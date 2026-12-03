@@ -1,4 +1,5 @@
 import {verifyRecruitmentUI} from './verify-recruitment-ui.mjs';
+import {verifyEmployeeWorkday} from './verify-employee-workday.mjs';
 import {verifyWorkspaceToolbar} from './verify-workspace-toolbar.mjs';
 import { POLICY_VERSION } from '../src/lib/policy.ts';
 import assert from 'node:assert/strict';
@@ -81,6 +82,8 @@ try{
  const staff=[];for(const [,role] of ['hr','finance','ceo'].entries()){const e=await call(employer,'/api/employees',{firstName:'Fixture',lastName:role,email:role+'-fixture@example.invalid',jobTitle:role,department:'Operations',location:'Head office'},201);Object.assign(e,{role,email:role+'-fixture@example.invalid'});staff.push(e);await call(employer,'/api/payroll/compensation',{employeeId:e.id,monthlyGross:150000,basic:70000,housing:30000,transport:10000,annualRent:0,otherDeductions:0,pensionEnabled:true,nhfEnabled:false,taxExempt:false,active:true},200,'put');await call(employer,'/api/payroll/approvers',{stage:role,employeeId:e.id});const token=randomBytes(32).toString('hex');await pool.query("INSERT INTO employee_invitations(id,employer_id,employee_id,token_hash,expires_at) VALUES($1,$2,$3,$4,NOW()+INTERVAL '1 hour')",[randomUUID(),company,e.id,createHash('sha256').update(token).digest('hex')]);e.context=await context();await call(e.context,'/api/auth/activate/employee',{token,password},201);}
  const payoutSetup=await get(employer,'/api/payroll/payments/connection');assert.equal(payoutSetup.connected,false);assert.deepEqual(payoutSetup.readiness.missingStages,[]);assert.equal(payoutSetup.readiness.employees,3);assert.equal(payoutSetup.readiness.unverifiedRecipients,3);assert.equal(payoutSetup.readiness.setupComplete,false);assert.equal((await employeeRequestDenial()).status(),403);async function employeeRequestDenial(){return other.request.post('/api/payroll/payments/prepare',{data:{runId:randomUUID()},headers:{Origin:'https://foreign.example.invalid'}})}for(const endpoint of ['/recipients','/reconcile']){assert.equal((await employer.request.post('/api/payroll/payments'+endpoint,{data:{},headers:{Origin:'https://foreign.example.invalid'}})).status(),403)}passed('Payout setup identifies missing bank verification and rejects foreign-origin preparation, recipient and reconciliation requests');
  const employee=staff[0].context;await call(employee,'/api/auth/logout/employee',{});await call(employee,'/api/auth/login/employee',{email:staff[0].email,password});const employeePage=await employee.newPage();await employeePage.goto('/employee');await employeePage.getByRole('heading').first().waitFor();assert.ok(!employeePage.url().includes('/auth/login'));await get(employee,'/api/employee/profile');await call(employee,'/api/employee/profile',{banking:{accountNumber:'0000000000'}},403,'patch');await call(employee,'/api/employees',undefined,401,'get');await call(other,'/api/employees/'+staff[0].id+'/profile',undefined,404,'get');passed('Employee creation, activation, login, locked profile and tenant isolation');await verifyWorkspaceToolbar(employee,'employee','/employee');
+ await verifyEmployeeWorkday(employee);
+ passed('Mobile employee workday loading, outage recovery and attendance, leave and document navigation');
  // Subscription suspension applies to existing sessions and legacy flags, without billing employees.
  const paidUntil=(await pool.query('SELECT paid_until FROM company_subscriptions WHERE employer_id=$1',[company])).rows[0].paid_until;
  try{
@@ -116,14 +119,22 @@ try{
  await applicantPage.getByRole('button',{name:'Submit application'}).waitFor();
  await applicantPage.getByRole('checkbox').check();
  await applicantPage.getByRole('button',{name:'Submit application'}).click();
- await applicantPage.getByText('Application submitted. Open Assessments to complete the job-specific assessment.').waitFor({timeout:15000});
+ await applicantPage.getByRole('status').filter({hasText:'Application submitted.'}).waitFor({timeout:15000});
+ const assessmentLink=applicantPage.getByRole('link',{name:'Continue to the role assessment',exact:true});
  let apps=(await get(applicant,'/api/ats?view=applicant')).applications;
  const application=apps.find(a=>a.job_id===job.id);assert.ok(application);assert.equal(application.stage,'assessment');
- await applicantPage.goto('/applicant/assessments');
+ assert.equal(await assessmentLink.getAttribute('href'),'/applicant/assessments?application='+application.id);
+ await assessmentLink.click();
+ await applicantPage.waitForURL('**/applicant/assessments?application='+application.id);
  await applicantPage.getByRole('button',{name:'Submit assessment'}).waitFor();
- for(const [i,q] of created.questions.entries())await applicantPage.locator('input[name="q'+i+'"][value="'+q.correct+'"]').check();
+ for(const [i,q] of created.questions.entries()){
+  const question=applicantPage.getByRole('group',{name:(i+1)+'. '+q.prompt,exact:true});
+  await question.getByRole('radio',{name:q.options[q.correct],exact:true}).check();
+ }
  await applicantPage.getByRole('button',{name:'Submit assessment'}).click();
- await applicantPage.getByText('Saved successfully.').waitFor({timeout:15000});
+ const assessed=applicantPage.getByRole('status').filter({hasText:'Assessment submitted.'});
+ await assessed.waitFor({timeout:15000});
+ assert.equal(await assessed.getByRole('link',{name:'Track this application',exact:true}).getAttribute('href'),'/applicant/applications?application='+application.id);
  apps=(await get(applicant,'/api/ats?view=applicant')).applications;
  const completed=apps.find(a=>a.id===application.id);
  assert.equal(completed.assessment_score,100);assert.equal(completed.stage,'shortlisted');assert.ok(completed.cv_document_id);
@@ -145,7 +156,12 @@ try{
  await pool.query("INSERT INTO support_enrollment_approvals(email,account_type,account_id) VALUES('owner-fixture@example.invalid','employer',$1)",[company]);const owner=await context();await call(owner,'/api/support-console/enroll',{action:'begin',email:'owner-fixture@example.invalid',password:'wrong',staffPassword},401);const setup=await call(owner,'/api/support-console/enroll',{action:'begin',email:'owner-fixture@example.invalid',password,staffPassword});const code=totp(setup.secret,Math.floor(Date.now()/30000));const enrolled=await call(owner,'/api/support-console/enroll',{action:'confirm',password:staffPassword,code});assert.equal(enrolled.superAdmin,true);const ownerPage=await owner.newPage();await ownerPage.goto('/admin');await ownerPage.getByRole('heading',{name:'Aerotech Super Admin'}).waitFor();const outsider=await other.newPage();await outsider.goto('/admin');assert.equal((await other.request.get('/admin')).status(),403);passed('Owner identity proof, MFA enrollment, Super Admin session and unauthorized denial');
  for(const [c,path] of [[employer,'/dashboard/employer'],[employee,'/employee'],[applicant,'/applicant']]){const page=await c.newPage();await page.setViewportSize({width:390,height:844});await page.goto(path);await page.getByRole('button',{name:'Open navigation'}).waitFor();assert.equal(await page.getByRole('button',{name:'← Back',exact:true}).count(),0);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));await page.getByRole('button',{name:'Open navigation'}).click();assert.ok(await page.getByRole('navigation',{name:'Workspace navigation'}).isVisible());await page.getByRole('button',{name:'Close navigation'}).click();await page.close()}
  const pricing=await employer.newPage();await pricing.setViewportSize({width:1440,height:1000});await pricing.goto('/dashboard/employer/billing/plans');await pricing.getByRole('heading',{name:'Company subscription'}).waitFor();await pricing.getByRole('heading',{name:'Premium',exact:true}).waitFor();assert.ok(await pricing.getByText('NGN 1,200,000',{exact:true}).count());assert.equal(await pricing.getByRole('link',{name:'Contact support',exact:true}).getAttribute('href'),'/dashboard/employer/support');
- await applicantPage.goto('/applicant/opportunities/'+job.id);await applicantPage.getByRole('button',{name:'Submit application'}).waitFor();await applicantPage.getByRole('checkbox').check();await applicantPage.getByRole('button',{name:'Submit application'}).click();await applicantPage.getByRole('alert').getByText('You have already applied for this job.').waitFor();assert.equal(await applicantPage.getByRole('alert').getByRole('link',{name:'Applicant sign in'}).count(),0);
+ await applicantPage.goto('/applicant/opportunities/'+job.id);
+ const existingApplication=applicantPage.getByText(/already applied/i);
+ await existingApplication.waitFor();
+ assert.equal(await existingApplication.getByRole('link',{name:'Track this application',exact:true}).getAttribute('href'),'/applicant/applications?application='+application.id);
+ assert.equal(await applicantPage.getByRole('button',{name:'Submit application'}).count(),0);
+ await call(applicant,'/api/ats',{action:'apply',job_id:job.id,consent:true},409);
  await employerPage.route('https://meeting-fixture.example.invalid/**',route=>route.fulfill({contentType:'text/javascript',body:'window.JitsiMeetExternalAPI = class { constructor(domain, options) { const f=document.createElement("iframe"); f.title="Fixture meeting"; options.parentNode.append(f); } dispose() {} };'}));await call(employer,'/api/meet/'+room+'/join',undefined,410,'get');const frameMeeting=await call(employer,'/api/meet',{title:'Fixture meeting',startsAt:new Date(Date.now()+60000).toISOString(),durationMinutes:60,timezone:'Africa/Lagos',employeeIds:[],guestEmails:[],groups:[]},201);await employerPage.goto('/meet/'+frameMeeting.id);await employerPage.getByTitle('Fixture meeting').waitFor();const heading=employerPage.getByRole('heading',{name:'Meeting room'});const rgb=await heading.evaluate(e=>{const canvas=document.createElement('canvas');canvas.width=canvas.height=1;const ctx=canvas.getContext('2d');ctx.fillStyle=getComputedStyle(e).color;ctx.fillRect(0,0,1,1);return [...ctx.getImageData(0,0,1,1).data].slice(0,3)});const linear=rgb.map(v=>v/255<=0.04045?v/255/12.92:((v/255+0.055)/1.055)**2.4);assert.ok(1.05/(0.2126*linear[0]+0.7152*linear[1]+0.0722*linear[2]+0.05)>4.5);passed('Uniform mobile navigation without back buttons or overflow, aligned plan actions, duplicate application notice and responsive meeting frame');
 
  for(const [c,path] of [[employer,'/employee'],[applicant,'/dashboard/employer'],[employee,'/applicant']]){const page=await c.newPage();const response=await page.goto(path);assert.equal(response.status(),403);await page.getByRole('heading',{name:'Access restricted'}).waitFor();await page.close()}passed('Cross-portal signed-in page access is denied');
