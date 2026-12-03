@@ -1,6 +1,22 @@
 {
   "crons": [
     {
+      "path": "/api/cron/payment-confirmations",
+      "schedule": "25 0 * * *"
+    },
+    {
+      "path": "/api/cron/payment-confirmations/morning",
+      "schedule": "25 6 * * *"
+    },
+    {
+      "path": "/api/cron/payment-confirmations/midday",
+      "schedule": "25 12 * * *"
+    },
+    {
+      "path": "/api/cron/payment-confirmations/evening",
+      "schedule": "25 18 * * *"
+    },
+    {
       "path": "/api/cron/hr-birthdays",
       "schedule": "0 7 * * *"
     },

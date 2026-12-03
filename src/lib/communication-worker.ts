@@ -28,10 +28,10 @@ export async function enqueueCommunications(p:Connection) {
  AND NOT EXISTS(SELECT 1 FROM communication_deliveries d WHERE d.role=a.role AND d.account_id=a.id AND d.event_key='announcement:'||n.id)
  ORDER BY n.scheduled_for,a.id LIMIT 500 ON CONFLICT DO NOTHING`);
 }
-export async function sendCommunication(to:string,subject:string,body:string,key:string,unsubscribe?:string) {
+export async function sendCommunication(to:string,subject:string,body:string,key:string,unsubscribe?:string,html?:string) {
  const apiKey=process.env.RESEND_API_KEY,from=process.env.INVITATION_FROM_EMAIL;
  if(!apiKey||!from)throw Error('Email sender unavailable');
- const response=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${apiKey}`,'Content-Type':'application/json','Idempotency-Key':key},body:JSON.stringify({from,to:[to],subject,text:body+'\n\nAerotech Team'+(unsubscribe?'\n\nStop optional Aerotech emails: '+unsubscribe:''),...(unsubscribe?{headers:{'List-Unsubscribe':`<${unsubscribe.replace('/email-preferences?','/api/communications/unsubscribe?')}>`,'List-Unsubscribe-Post':'List-Unsubscribe=One-Click'}}:{})}),signal:AbortSignal.timeout(10000)});
+ const response=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${apiKey}`,'Content-Type':'application/json','Idempotency-Key':key},body:JSON.stringify({from,to:[to],subject,text:body+'\n\nAerotech Team'+(unsubscribe?'\n\nStop optional Aerotech emails: '+unsubscribe:''),...(html?{html}:{}),...(unsubscribe?{headers:{'List-Unsubscribe':`<${unsubscribe.replace('/email-preferences?','/api/communications/unsubscribe?')}>`,'List-Unsubscribe-Post':'List-Unsubscribe=One-Click'}}:{})}),signal:AbortSignal.timeout(10000)});
  if(!response.ok)throw Error('Email provider rejected message');
  const result=await response.json();if(typeof result.id!=='string')throw Error('Email provider did not acknowledge message');return result.id as string;
 }
