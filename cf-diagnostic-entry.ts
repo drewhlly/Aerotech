@@ -16,7 +16,8 @@ const protectedHeaders = [
 function getAnonymousVariant(req: Request, url: URL) {
   if (!["GET", "HEAD"].includes(req.method) || blockHeaders.some(name => req.headers.has(name))) return null;
   const mode = req.headers.get("sec-fetch-mode"), dest = req.headers.get("sec-fetch-dest");
-  if ((mode && mode !== "navigate") || (dest && dest !== "document")) return null;
+  // undici/curl diagnostics have no browser destination; browser script fetches set "empty".
+  if ((mode && mode !== "navigate" && !(mode === "cors" && !dest)) || (dest && dest !== "document")) return null;
   if (url.pathname === "/pricing" && url.search === "") return "pricing.html";
   if (url.pathname === "/auth/login" && url.search === "?role=employer") return "employer-login.html";
   return null;
@@ -32,7 +33,8 @@ export default {
     const url = new URL(req.url);
     if (url.pathname.startsWith(internalPrefix)) return new Response("Not Found", {status:404});
     // Snapshots were produced without secrets and must NEVER misrepresent active payment capabilities.
-    const variant = !env.PAYSTACK_SECRET_KEY && !env.DATABASE_URL && getAnonymousVariant(req, url);
+    const candidate = getAnonymousVariant(req, url);
+    const variant = candidate === "pricing.html" && env.PAYSTACK_SECRET_KEY?.startsWith("sk_live_") ? null : candidate;
     if (variant && env.ASSETS) {
       try {
         url.pathname = internalPrefix + variant;
