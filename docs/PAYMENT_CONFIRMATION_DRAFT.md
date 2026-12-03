@@ -8,9 +8,8 @@ provider delivery once its email has been queued.
 
 Release order:
 1. Confirm the production checkout still matches the tested candidate. Check
-   verified Resend sender, CRON_SECRET, and support for a ten-minute Vercel
-   schedule. If that schedule is unavailable, provision an authorized equivalent
-   scheduler before merging. Never expose secrets or change Paystack preferences
+   verified Resend sender, CRON_SECRET, and support for four staggered once-daily
+   Vercel jobs on the current Hobby plan. Initial delivery is attempted immediately. Never expose secrets or change Paystack preferences
    without a verified dashboard and authorization.
 2. Apply the additive 049 migration before deploying code that writes to the
    outbox. Test the migration in the normal pre-production workflow first. The
