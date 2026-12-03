@@ -35,7 +35,8 @@
   ],
   "git": {
     "deploymentEnabled": {
-      "test/cloudflare-diagnostic-20261203": false
+      "test/cloudflare-diagnostic-20261203": false,
+      "test/cloudflare-capacity-20261203": false
     }
   }
 }

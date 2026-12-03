@@ -1,0 +1,104 @@
+name: Isolated Cloudflare capacity optimization
+on:
+  push:
+    branches: [test/cloudflare-capacity-20261203]
+permissions:
+  contents: read
+concurrency:
+  group: aerotech-isolated-cloudflare-capacity
+  cancel-in-progress: true
+jobs:
+  isolated:
+    if: github.repository == 'drewhlly/Aerotech' && github.ref == 'refs/heads/test/cloudflare-capacity-20261203'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: cloudflare-staging
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa478a36aaf803
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+      - run: npm ci --no-audit --no-fund
+      - name: Generate the isolated Cloudflare app
+        run: |
+          CI=1 npm exec --yes --package=vinext@1.4.7 -- vinext init --yes --platform=cloudflare --name aerotech-capacity-20261203 --cdn-cache=none --data-cache=none --image-optimization=none
+          test -f cloudflare.config.ts
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import fs from 'node:fs';
+          const file='cloudflare.config.ts';
+          const cfg=fs.readFileSync(file,'utf8');
+          assert.match(cfg,/entrypoint:\s*"vinext\/server\/fetch-handler"/);
+          fs.writeFileSync(file,cfg.replace(/entrypoint:\s*"vinext\/server\/fetch-handler"/,'entrypoint: "./cf-diagnostic-entry.ts"'));
+          JS
+          npm run prebuild
+          node scripts/cf-diagnostic-pack-font.mjs
+          npm run build:vinext
+          test -f .cloudflare/output/v1/workers/default/worker.config.json
+      - name: Materialize credential-free anonymous HTML for this exact build
+        run: |
+          set -euo pipefail
+          npm run start:vinext -- --host 127.0.0.1 --port 4312 --strictPort >/tmp/aerotech-capacity-stage.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for attempt in {1..25}; do
+            if curl -fsS --max-time 5 http://127.0.0.1:4312/ -o /dev/null; then break; fi
+            if ! kill -0 "$pid" 2>/dev/null; then cat /tmp/aerotech-capacity-stage.log; exit 1; fi
+            sleep 2
+          done
+          node scripts/cf-diagnostic-capture-public.mjs
+      - name: Verify no production bindings, routes or cron
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import fs from 'node:fs';
+          const cfg=JSON.parse(fs.readFileSync('.cloudflare/output/v1/workers/default/worker.config.json','utf8'));
+          assert.equal(cfg.name,'aerotech-capacity-20261203');
+          assert.deepEqual(cfg.env,{ASSETS:{type:'assets'}});
+          assert.ok(!cfg.routes?.length && !cfg.triggers?.crons?.length);
+          JS
+      - name: Deploy isolated workers.dev capacity test only
+        env:
+          CLOUDFLARE_ACCOUNT_ID: '3144bf081a43f5ca5bc88b60e956a9ce'
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN"
+          npm run deploy:vinext -- --skip-build
+      - name: Verify anonymous fast path and every private bypass
+        run: |
+          node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          import {setTimeout as wait} from "node:timers/promises";
+          const host="https://aerotech-capacity-20261203.aerotechhr-staging.workers.dev";
+          const ask=(path,init)=>fetch(host+path,{redirect:"manual",signal:AbortSignal.timeout(15000),...init});
+          let wf;
+          for(let i=0;i<15;i++){
+            try {wf=await ask("/pricing"); if(wf.status===200)break;}catch{}
+            await wait(3000);
+          }
+          assert.equal(wf?.status,200,"timed out waiting for workers.dev publication");
+          for(const [path,pattern] of [["/pricing",/Basic/],["/auth/login?role=employer",/Sign In/i]]){
+            const response=await ask(path);
+            assert.equal(response.status,200,path);
+            assert.equal(response.headers.get("x-aerotech-staging-path"),"anonymous-static",path);
+            assert.equal(response.headers.has("Set-Cookie"),false,path);
+            assert.match(response.headers.get("cache-control")??"",/no-store/,path);
+            assert.ok(response.headers.has("content-security-policy"),path);
+            assert.match(await response.text(),pattern,path);
+            for(const headers of [
+              {Cookie:"aerotech_probe=fixture"},
+              {Authorization:"Bearer fixture"},
+              {RSC:"1"},
+              {"Next-Router-Prefetch":"1"},
+              {"X-Vinext-Interception-Context":"fixture"},
+            ]){
+              const sensitive=await ask(path,{headers});
+              assert.equal(sensitive.headers.has("x-aerotech-staging-path"),false,path+JSON.stringify(Object.keys(headers)));
+            }
+          }
+          assert.equal((await ask("/auth/login?role=employer&next=%2Fdashboard%2Femployer")).headers.has("x-aerotech-staging-path"),false);
+          assert.equal((await ask("/__aerotech_diag_public__/pricing.html")).status,404);
+          assert.equal((await ask("/api/diagnostic/cf-pdf")).status,401);
+          assert.equal((await ask("/api/billing")).status,401);
+          console.log("PASS hosted anonymous pricing/login; Cookie, Authorization, RSC, prefetch, redirects and private endpoints never use the anonymous path.");
+          JS
