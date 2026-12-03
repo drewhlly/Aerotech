@@ -7,10 +7,47 @@ import {Users,UserPlus,BriefcaseBusiness,CalendarDays,ClipboardCheck,ArrowUpRigh
 import {DashboardShell} from '@/components/aerotech-ui';
 import type {Application,Job} from '@/lib/ats';
 type Overview={employees:{total:number;active:number};pendingRequests:number;newHires:number;payroll:null|{payroll_month:string;status:string;gross_total:string;net_total:string}};
+type HiringOverview = { jobs: Job[]; applications: Application[] };
+
+function useDashboardData<T>(url: string) {
+ const [data, setData] = useState<T | null>(null);
+ const [unavailable, setUnavailable] = useState(false);
+ const [attempt, setAttempt] = useState(0);
+
+ useEffect(() => {
+  const controller = new AbortController();
+
+  async function load() {
+   try {
+    const response = await fetch(url, { cache: 'no-store', signal: controller.signal });
+    if (!response.ok) throw new Error('Dashboard request failed');
+    const result: T = await response.json();
+    if (!controller.signal.aborted) setData(result);
+   } catch {
+    if (!controller.signal.aborted) setUnavailable(true);
+   }
+  }
+
+  void load();
+  return () => controller.abort();
+ }, [url, attempt]);
+
+ function retry() {
+  setUnavailable(false);
+  setAttempt(previous => previous + 1);
+ }
+
+ return { data, unavailable, retry };
+}
+
 export default function EmployerDashboard(){
- const [data,setData]=useState<Overview|null>(null),[ats,setAts]=useState<{jobs:Job[];applications:Application[]}|null>(null),[error,setError]=useState(''),[atsError,setAtsError]=useState(''),[attempt,setAttempt]=useState(0);
- function retry(){setError('');setAtsError('');setData(null);setAts(null);setAttempt(n=>n+1)}
- useEffect(()=>{let active=true;fetch('/api/employer/overview',{cache:'no-store'}).then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error||'Dashboard service unavailable');if(active)setData(d)}).catch(e=>{if(active)setError(e instanceof Error&&e.message?e.message:'Dashboard service unavailable')});fetch('/api/ats?view=employer',{cache:'no-store'}).then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error||'Dashboard service unavailable');if(active)setAts(d)}).catch(e=>{if(active)setAtsError(e instanceof Error&&e.message?e.message:'Hiring service unavailable')});return()=>{active=false}},[attempt]);
+ const { data, unavailable: error, retry: retryWorkforce } = useDashboardData<Overview>('/api/employer/overview');
+ const { data: ats, unavailable: atsError, retry: retryHiring } = useDashboardData<HiringOverview>('/api/ats?view=employer');
+
+ function retry() {
+  if (error) retryWorkforce();
+  if (atsError) retryHiring();
+ }
  const actions=[{label:'Recruitment',detail:'Vacancies, CVs & hiring pipeline',href:'/dashboard/employer/recruitment',icon:BriefcaseBusiness},{label:'Add employee',detail:'Create a profile with another email',href:'/dashboard/employer/employees/new',icon:UserPlus},{label:'People directory',detail:'Employee details & invitations',href:'/dashboard/employer/employees',icon:Users},{label:'Import employees',detail:'Bring your team in with a CSV',href:'/dashboard/employer/employees/import',icon:FileUp},{label:'Attendance',detail:'Shifts, clock-ins & verification',href:'/dashboard/employer/hr/attendance',icon:Clock3},{label:'Leave & requests',detail:'Review and approve requests',href:'/dashboard/employer/requests',icon:CheckCircle2},{label:'Payroll',detail:'Prepare runs and approvals',href:'/dashboard/employer/payroll',icon:Wallet},{label:'Onboarding',detail:'Get new starters ready',href:'/dashboard/employer/onboarding',icon:ClipboardCheck},{label:'Aerotech Meet',detail:'Connect with your team',href:'/dashboard/employer/meet',icon:Video}];
  return <DashboardShell title="People & talent"><div className="space-y-6"><section className="aero-hero"><div className="max-w-xl"><p className="text-xs font-bold uppercase tracking-[.22em] text-cyan-200">Your people. Your progress.</p><h1 className="mt-3 text-3xl font-bold sm:text-4xl">A great team starts here.</h1><p className="mt-3 text-sm leading-6 text-slate-300">Bring hiring, people and everyday HR together. Here’s what needs your attention.</p></div><div className="mt-6 flex flex-wrap gap-3"><Link href="/dashboard/employer/recruitment/jobs/new" className="aero-button bg-white text-indigo-900"><PlusIcon/>Create a job</Link><Link href="/dashboard/employer/employees/new" className="aero-button border border-white/30 text-white"><UserPlus size={17}/>Add employee</Link></div></section>
  {(error||atsError)&&<div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-slate-900"><p role="alert" className="font-semibold">Some dashboard information is unavailable.</p><p className="mt-1">Unavailable figures are not zero. Retry to refresh your workforce and hiring overview.</p><button type="button" onClick={retry} className="aero-button mt-3 border bg-white focus-visible:outline-2 focus-visible:outline-blue-700">Retry dashboard</button></div>}
