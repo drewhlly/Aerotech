@@ -330,3 +330,7 @@ progress::-webkit-progress-bar{background:#e2e8f0;border-radius:8px}progress::-w
 
 [data-theme="dark"] .face-workspace .face-primary{color:var(--aero-navy,#071c3c)}
 [data-theme="dark"] .face-back{color:#93c5fd}
+
+/* Public homepage: media follows the intrinsic brand artwork, without empty spacer bands. */
+.aerotech-home .marketing-feature{gap:clamp(20px,3vw,48px);padding-block:clamp(24px,4vw,56px)}
+.aerotech-home .marketing-feature-media{min-height:0;aspect-ratio:16/11}
