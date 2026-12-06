@@ -84,3 +84,38 @@ For a later usability study: use the home-to-demo task, browser keyboard travers
 Weekly on Monday: inspect official public sources and record access date, evidence, limitations and original small proposals. A generated checklist is not research.
 
 Monthly on the first: review dependency majors, costs, backups/restore evidence, access/rotation and compliance. The monthly review is not due on 30 November. Statutory changes require official sources, accountant review and Tier 2 approval. No production data or migrations may be accessed.
+
+
+## Week of 7 December 2026
+
+Reviewed 7 December 2026 (Africa/Lagos). This completes the weekly public-source review for this week. All six official URLs below were reopened and read. No authenticated competitor testing, pricing comparison, accessibility certification, production acceptance or implemented feature claim is made. Prior dated observations above are historical; the current repository correction below supersedes their release-state statements.
+
+### Primary-source refresh across six dimensions
+
+| Dimension | Official evidence observed | Limits / original Aerotech proposal |
+| --- | --- | --- |
+| Onboarding | [SeamlessHR onboarding flow](https://support.seamlesshr.com/seamlesshr-onboarding-process-flow) describes task templates and progress depending on tasks marked complete. | Documentation only. Propose a concise explanation beside an existing progress indicator distinguishing completed tasks from missing or unavailable progress. First inspect the current implementation; use only already-authorised data. |
+| Payroll verification | [PaidHR submission](https://support.paidhr.com/how-to-run-payroll-step-1-submit) describes summary and detailed review before submission. | No calculation or compliance verification. Propose a static review-help checklist for the existing monthly period and figures, without changing calculations, approval sequence or payment behaviour. Any connection to protected payroll state is Tier 2. |
+| Attendance fallback | [SeamlessHR attendance contest](https://support.seamlesshr.com/how-to-contest-attendance-as-an-employee) documents supplying a status and reason, then receiving submission confirmation. | This does not establish location/face fallback. Propose explaining an existing pending correction state: submission is not approval and does not itself correct payroll. Only display states the application actually returns. |
+| Accessible portals | [PaidHR payslips](https://support.paidhr.com/how-employees-can-view-and-download-payslips-on-paidhr) describes year/month selection, viewing and download. | Task documentation is not keyboard or WCAG evidence. Propose a visible selected-period summary adjacent to the existing download action, with an accessible label using the same already-authorised values. First check whether equivalent guidance exists. |
+| Reporting | [PaidHR reports](https://support.paidhr.com/how-to-generate-reports) lists requests by state, leave balances and payroll variance reports. | No report accuracy or privacy test. Propose displaying existing active filter context and distinguishing a real zero from unavailable data in one existing report view; do not infer counts from failed requests. |
+| Tenant administration | [Deel permission review](https://help.letsdeel.com/hc/en-gb/articles/20891761386641-How-to-Review-Admin-Permissions) describes viewing assigned role scope and permission descriptions, with restrictions on viewing other administrators. | Vendor documentation is not proof of enforcement. Explore a read-only “why this action is unavailable” explanation based on existing allowed UI state. No new role/permission disclosure, endpoint or permission changes without Tier 2 review. |
+
+These are original small proposals derived from task needs, not copied interfaces or confirmed Aerotech gaps. No statutory change is proposed. Aerotech remains monthly-only; employers pay from their own bank. No wallet, stored employer balance or disbursement service is proposed.
+
+### Candidate acceptance and tier boundaries
+
+1. Reporting context and payslip period labels are Tier 1 candidates only if they remain presentation-only, outside protected paths, and consume existing authorised values. Inspect current code and overlapping PRs before selecting work. Use synthetic empty, populated and unavailable fixtures; confirm keyboard focus, accessible labels and 360/768/1280 px layout. A failed load must not appear as a valid zero or expose another tenant's fields.
+2. Onboarding and attendance wording are Tier 1 candidates only where no workflow or protected path changes are needed. Otherwise prepare a needs-approval PR. Verify incomplete, pending, approved and unavailable states without writing attendance or sending notifications.
+3. Payroll review behaviour and role/tenant explanations are Tier 2 whenever they touch protected paths or workflow permissions. Require a concrete reviewed PR, negative role/tenant tests, evidence and rollback; changed statutory calculations additionally require official sources and accountant review. Public research is not implementation approval.
+4. No feature is marked implemented or verified by this review. Higher-priority production, security and check failures retain precedence.
+
+### Current repository correction and evidence
+
+- Main observed at ecf677d3fab746aa27b185660d2d526f3c2c7c9a. AGENTS.md, CLAUDE.md, docs/ISSUES.md and .github/workflows/daily-report.yml return 404. The merged charter remains **unverified**; the session instructions govern this iteration.
+- PR #95 is still open at 69e5f41de6cba69a1d744bf3f51baa946aac6b26. Its available checks pass: [CI](https://github.com/drewhlly/Aerotech/actions/runs/45536932012), [face](https://github.com/drewhlly/Aerotech/actions/runs/45536931837), [journeys](https://github.com/drewhlly/Aerotech/actions/runs/45536931762). Main is reported unprotected, status-check enforcement is off, rulesets are empty, and the protection endpoint returns 403 for this integration. No merge or auto-merge is authorised by passing checks alone.
+- [Latest observed main CI](https://github.com/drewhlly/Aerotech/actions/runs/47634458294) passes on the current main SHA. No new failing run was found. This does not verify real production user outcomes.
+- PR #97 was externally merged on 3 December; the old “draft/unmerged” statement above is historical. This iteration did not merge it, trigger backup/restore, inspect backup logs/archives, or read production data. A successful workflow status is not independently verified recoverability.
+- [Issue #103](https://github.com/drewhlly/Aerotech/issues/103) retains the historical checkout audit evidence and missing causal diagnosis. Later passing checks do not establish a causal repair.
+- The latest available legacy readiness report remains dated 26 November 2026, run d7987fae-376c-832f-b687-39ee4fff9c29. It is stale and is not an approved repository email job. Reporting is blocked by the absent approved main workflow; no email was sent or delivery claimed.
+- December monthly review was prepared in [PR #99](https://github.com/drewhlly/Aerotech/pull/99); it is not repeated here. This weekly review modifies documentation only. Rollback: revert this documentation commit through a normal checked PR.
