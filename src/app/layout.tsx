@@ -1,9 +1,11 @@
 import TrafficAnalytics from "@/components/traffic-analytics";
-import {pageMetadata,siteUrl} from "@/lib/seo";
+import type {Metadata} from "next";
+import {siteUrl} from "@/lib/seo";
 import "./globals.css";
 import {InstallProvider} from "@/components/install-app";
 
-export const metadata={...pageMetadata('Home','Aerotech HR helps businesses manage recruitment, employee onboarding, attendance, leave, payroll, performance and everyday workforce operations in one platform.','/'),metadataBase:new URL(siteUrl),applicationName:'Aerotech HR',appleWebApp:{capable:true,statusBarStyle:'default',title:'Aerotech HR'},icons:{icon:'/app-icons/icon-192.png',apple:'/app-icons/apple-touch-icon.png'}};
+// Public routes opt in via pageMetadata; unclassified routes must not inherit the homepage canonical.
+export const metadata: Metadata={title:'Aerotech HR',description:'Recruitment and workforce management software for employers, employees and applicants.',robots:{index:false,follow:false,googleBot:{index:false,follow:false}},metadataBase:new URL(siteUrl),applicationName:'Aerotech HR',appleWebApp:{capable:true,statusBarStyle:'default',title:'Aerotech HR'},icons:{icon:'/app-icons/icon-192.png',apple:'/app-icons/apple-touch-icon.png'}};
 
 export const viewport={themeColor:"#07152b",width:"device-width",initialScale:1};
 
