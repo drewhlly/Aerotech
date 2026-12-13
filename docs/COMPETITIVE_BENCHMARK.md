@@ -84,3 +84,42 @@ For a later usability study: use the home-to-demo task, browser keyboard travers
 Weekly on Monday: inspect official public sources and record access date, evidence, limitations and original small proposals. A generated checklist is not research.
 
 Monthly on the first: review dependency majors, costs, backups/restore evidence, access/rotation and compliance. The monthly review is not due on 30 November. Statutory changes require official sources, accountant review and Tier 2 approval. No production data or migrations may be accessed.
+
+
+## Week of 14 December 2026
+
+Reviewed 14 December 2026 (Africa/Lagos). This week's public-source review is complete. Focus: employee understanding of leave balances and request states. The six-dimension matrix above remains a dated 3 December baseline; no new validation of its other dimensions is claimed. No competitor login, inquiry, purchase, application-data test or statutory research was performed.
+
+### Primary-source observations
+
+| Product | Narrow observation from the official guide | Source opened and read on 14 December | Evidence limit |
+| --- | --- | --- | --- |
+| PaidHR | Employee guidance describes viewing leave allocation and current balance grouped by policy. | https://support.paidhr.com/how-to-check-your-leave-balance-on-paidhr-as-an-employee | Documentation only; allocation accuracy, accrual rules and permissions were not tested. |
+| SeamlessHR | The employee leave guide separates selecting a policy, entering dates/duration and applying from the subsequent approval workflow. It describes progress notifications. | https://support.seamlesshr.com/employee-view-leave-module | Documentation only; no message receipt, approval enforcement or date calculation was verified. |
+| Deel | The direct-employee guide distinguishes pending requests from approval/denial and describes guidance when no active policy is assigned. | https://help.letsdeel.com/hc/en-gb/articles/13879240767505-How-Direct-Employees-Can-Request-Time-Off-On-Deel | Documentation only, for the stated employee category; not a Nigerian statutory rule or independent assurance of implementation. |
+
+These are paraphrased task observations, not rankings, accessibility assessments or evidence that Aerotech lacks equivalent features. No vendor layout, copy, code or screenshots are reproduced.
+
+### Original small proposals and acceptance gates
+
+| Tier / proposal | Required evidence before implementation |
+| --- | --- |
+| Tier 1 candidate: label an existing leave balance with its existing policy name and unit, so employees can distinguish a quantity from a status. | Inspect current UI first; use only fields already authorised and returned. Verify zero remains zero, unavailable data remains explicit, long policy names wrap at phone width, and labels are understandable with keyboard/screen reader. No new endpoint, entitlement calculation or fetch scope. |
+| Tier 1 candidate: give the existing leave request list distinct explanatory empty, loading and failed-load messages. Preserve any successfully loaded rows during a retry if the current data layer already supports it. | Confirm the states exist and the gap is real; use synthetic fixtures for no requests, pending request, error and recovery. Never render a fetch failure as no requests. No change to status transitions, approval controls, retention or data access. |
+| Tier 2 specification only: investigate a policy-unassigned state that explains why a leave action is unavailable. | Establish the actual server state and role/tenant boundaries first. Any new policy eligibility, permission or workflow behaviour requires a concrete reviewed needs-approval PR, negative tests and rollback; never infer entitlement from missing data. |
+
+No proposal is implemented or accepted as a confirmed product gap by this documentation change. Changes to payroll, leave calculations, statutory rules, privacy or approvals remain Tier 2; accountant review applies where statutory calculations are involved. Aerotech remains monthly-only, with employers paying staff from their own bank.
+
+### Current repository evidence and corrections to historical entries
+
+This section supersedes current-state interpretations of the older snapshots above; their dates and evidence remain historical.
+
+- Main observed at 2d2b447358079907c51f79949608d325fb195b9c. AGENTS.md, CLAUDE.md, docs/ISSUES.md, docs/ENVIRONMENT.md, docs/ROADMAP.md, docs/LAUNCH_READINESS.md, CHANGELOG.md and .github/workflows/daily-report.yml returned 404 at main. The merged charter and repository reporting activation remain unverified/blocked; these files are not being represented as present or approved.
+- PR #95 remains open at 69e5f41de6cba69a1d744bf3f51baa946aac6b26 with passing exact-head checks: https://github.com/drewhlly/Aerotech/actions/runs/45536932012 ; https://github.com/drewhlly/Aerotech/actions/runs/45536931837 ; https://github.com/drewhlly/Aerotech/actions/runs/45536931762 . Main reports protected=false and status enforcement off; branch-protection details return 403 and rulesets are empty. No merge or auto-merge is enabled by this review.
+- PR #97 was externally merged on 3 December, superseding the older draft/unmerged statement. That merge does not waive the production-data hard stop. This review triggered no backup, restore, archive access or production-data read.
+- The 7 December weekly review exists in open PR #106, head 0d28253f61d1721a4844dc9bb5fea91e8de96e7a. Its Actions checks pass, but Vercel preview provisioning remains failed: https://vercel.com/aerotech/aerotech/4QAFk857H9hm9sLNDyzvnGW5dcmM . Resource-specific diagnosis remains tracked in needs-human issue https://github.com/drewhlly/Aerotech/issues/107 ; no blind rerun or application repair was attempted.
+- Main's Vercel status is success: https://vercel.com/aerotech/aerotech/7dU7Ex1ycv4gFaEJc8RwMJsJbdu6 . Latest main CI passed: https://github.com/drewhlly/Aerotech/actions/runs/49126632322 . These do not prove real email receipt, payment renewal, device attendance, recipient delivery or independently reconciled leave balances.
+- The latest available legacy readiness report remains dated 26 November. Its old main/PR state is superseded by later repository history; it is not a current daily email. The existing readiness task was read only. No email was sent or delivery claimed.
+- The December monthly review is already prepared in PR #99; this weekly review does not repeat it. Reconcile pending documentation normally before merge, retaining each week's source evidence. Protected-path scope cannot be established from an absent merged charter; this PR changes only this existing benchmark document.
+
+Risk: documentation may become stale; all observations are dated and proposals require implementation inspection. Rollback: revert the documentation commit through a normal checked PR. No runtime, dependency, permission, deployment or migration changes.
