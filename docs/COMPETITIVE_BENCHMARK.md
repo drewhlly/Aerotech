@@ -84,3 +84,40 @@ For a later usability study: use the home-to-demo task, browser keyboard travers
 Weekly on Monday: inspect official public sources and record access date, evidence, limitations and original small proposals. A generated checklist is not research.
 
 Monthly on the first: review dependency majors, costs, backups/restore evidence, access/rotation and compliance. The monthly review is not due on 30 November. Statutory changes require official sources, accountant review and Tier 2 approval. No production data or migrations may be accessed.
+
+
+## Week of 21 December 2026 — employee document clarity
+
+Reviewed 21 December 2026 (Africa/Lagos). This week's public primary-source review is complete. Scope: employee document discovery, upload guidance and status feedback. No competitor account, file upload, authenticated task test, statutory interpretation, security assurance or accessibility conformance is claimed.
+
+### Primary-source evidence
+
+| Product | Narrow documentation observation | Official source opened and read |
+| --- | --- | --- |
+| PaidHR | Employee profiles include a Documents tab for assigned documents, including contracts and ID uploads. | https://support.paidhr.com/viewing-and-managing-employee-details-on-paidhr |
+| SeamlessHR | Admin document setup includes a name, description, acceptable format and required upload count. | https://support.seamlesshr.com/employee-setting-employee-documents |
+| Deel | Workers can locate pending required documents and see the upload date for an uploaded document. The guide separately describes client file-permission management. | https://help.letsdeel.com/hc/en-gb/articles/15011445081745-Uploading-and-Managing-Documents-Into-the-Deel-Platform |
+
+These are paraphrased feature observations, not a ranking or proof of enforcement. No competitor copy, layout, screenshots or code is reproduced. Upload dates do not by themselves prove review, verification or approval.
+
+### Original small Aerotech proposals
+
+| Tier / priority | Proposal and boundary | Evidence needed before implementation is complete |
+| --- | --- | --- |
+| Tier 1 candidate / quality | Put a short requirements hint beside an existing document picker using only limits already enforced and available in that component. Describe allowed file types and size before selection. Do not invent a limit or change upload validation. | First locate the current component and confirm the gap; verify displayed limits match existing validation. Synthetic allowed/oversized/unsupported-file cases and keyboard/accessible-description checks. Escalate to Tier 2 if an API, storage, privacy or permission change is needed. |
+| Tier 1 candidate / accessibility | Make existing upload-in-progress, upload-failed and uploaded feedback distinguishable in text, with a local retry preserving the selected document category where supported. Show a review state only if the existing authorized response actually supplies it. | Inspect existing states first. Mock success, failure and loading at narrow width; confirm an error never appears as success and retry cannot create duplicate submissions. No real upload or production-data access. |
+| Tier 2 specification only / privacy and integrity | Explore a receipt distinguishing file received from reviewed or approved, with only authorized existing metadata. Any new receipt record, reviewer action, retention change or document-sharing scope requires concrete reviewed approval. | Check for an equivalent first; define minimal metadata, role/tenant denial tests, duplicate handling, audit and retention requirements, risk and rollback. No document contents or employee identifiers in reports. |
+
+These are proposals, not confirmed missing features or implemented changes. Reuse existing authorized data; no new document collection, identity requirement, expiry rule, notification, payroll effect or paid service is authorized here.
+
+### Current evidence and historical corrections
+
+- Current main: 2d2b447358079907c51f79949608d325fb195b9c. AGENTS.md, CLAUDE.md, docs/ISSUES.md and .github/workflows/daily-report.yml still return 404. The merged engineering charter remains unverified; repository email reporting is blocked and no delivery is claimed.
+- The 30 November section above is historical: its statement that PR #97 was unmerged is superseded by GitHub's merged_at of 3 December 2026 10:37 UTC. This review did not merge it or inspect backup logs, artifacts, archives, restore results or production data. Recovery remains unverified.
+- Approved activation PR #95 remains open at 69e5f41de6cba69a1d744bf3f51baa946aac6b26. Returned verify, payroll-worked-examples, face-postgres and journeys checks pass on that exact head. Main reports protected=false, rulesets are empty and the protection endpoint returns 403. No merge or auto-merge is enabled.
+- Activation evidence: https://github.com/drewhlly/Aerotech/pull/95 ; https://github.com/drewhlly/Aerotech/actions/runs/45536932012 ; https://github.com/drewhlly/Aerotech/actions/runs/45536931837 ; https://github.com/drewhlly/Aerotech/actions/runs/45536931762
+- Latest observed main CI succeeded: https://github.com/drewhlly/Aerotech/actions/runs/50596168947 . Main's Vercel commit status is successful: https://vercel.com/aerotech/aerotech/7dU7Ex1ycv4gFaEJc8RwMJsJbdu6 . Neither establishes real workflow acceptance or continuous availability.
+- Weekly reviews for 7 and 14 December remain in open PRs #106 and #109. Preserve their dated evidence when reconciling these overlapping documentation PRs through normal checked commits. This review is based on current main and does not replace those pending sections.
+- Preview provisioning failures remain tracked at https://github.com/drewhlly/Aerotech/issues/107 . No new failing-resource detail or repair attempt is claimed. A preview failure is not evidence of a production outage.
+- The last available read-only readiness report is dated 26 November and contains superseded release claims. It is not a current daily email. Production email receipt, provider-backed renewal, full applicant acceptance, physical-device attendance, recipient delivery and independent real leave reconciliation remain unverified.
+- Validation for this change: all three official pages opened and read; documentation-only diff must be verified before merge. Rollback: revert the documentation commit through a normal PR. No application, workflow, migration or infrastructure change is included.
