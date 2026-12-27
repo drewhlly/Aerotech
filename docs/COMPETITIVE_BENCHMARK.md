@@ -84,3 +84,38 @@ For a later usability study: use the home-to-demo task, browser keyboard travers
 Weekly on Monday: inspect official public sources and record access date, evidence, limitations and original small proposals. A generated checklist is not research.
 
 Monthly on the first: review dependency majors, costs, backups/restore evidence, access/rotation and compliance. The monthly review is not due on 30 November. Statutory changes require official sources, accountant review and Tier 2 approval. No production data or migrations may be accessed.
+
+## Week of 28 December 2026
+
+Reviewed 28 December 2026 (Africa/Lagos). Weekly public-primary-source review completed. No competitor login, inquiry, purchase, measured usability comparison or Aerotech production acceptance was performed.
+
+### Primary-source evidence
+
+| Product / area | Narrow documented observation | Official source | Limit |
+| --- | --- | --- | --- |
+| PaidHR reporting | Guide lists payroll variance, upcoming payroll changes and employee-request reports with pending, approved and declined states. | https://support.paidhr.com/how-to-generate-reports | Documentation only; report freshness and enforcement not tested. |
+| SeamlessHR approval review | Guide describes monthly approver lists, comments and variance detail for a selected payroll cycle. | https://support.seamlesshr.com/how-to-view-approval-list-on-seamlesspayroll | No calculation, approval enforcement or statutory correctness inference. Its funding features are outside Aerotech scope. |
+| Deel permission review | Guide distinguishes reviewing one's assigned role and scope from reviewing another administrator's access, with organization-admin restrictions described. | https://help.letsdeel.com/hc/en-gb/articles/20891761386641-How-to-Review-Admin-Permissions | Vendor documentation does not verify tenant isolation or enforcement. |
+
+All three URLs were opened and read for this review. These observations are not a vendor ranking or copied product design.
+
+### Original small proposals and acceptance gates
+
+| Tier / proposal | Evidence required before implementation |
+| --- | --- |
+| Tier 1 candidate: show a concise summary of the active filters beside an existing non-sensitive report table, using only already-authorized displayed values. Preserve it after an empty result or retry. | Locate the current UI and verify the gap first. Synthetic tests for selected filters, no matches and failed load; keyboard/screen-reader check. No new query, persistence, export fields, permission or payroll change. Reclassify if protected code is needed. |
+| Tier 1 candidate: clearly distinguish an existing request list with no requests from a filtered list with no matches, offering the existing clear-filter action where available. | Verify absence first; fixtures for true empty, filtered empty and unavailable data. Failure must not be represented as zero records. No workflow transition or new data exposure. |
+| Tier 2 specification only: read-only explanation of the current user's effective role and scope, sourced from existing server-enforced permissions. | Concrete reviewed approval, tenant/role negative tests, privacy review and rollback before any implementation. Do not infer access from UI visibility or expose other administrators' assignments. |
+
+These are proposals, not confirmed missing features or implemented changes. Payroll stays monthly-only; the employer pays from its own bank. No funds, migrations or production data are touched.
+
+### Current evidence and reconciliation
+
+- Main observed at 2d2b447358079907c51f79949608d325fb195b9c. AGENTS.md, CLAUDE.md and docs/ISSUES.md return 404: merged charter remains unverified.
+- PR #95 remains at 69e5f41de6cba69a1d744bf3f51baa946aac6b26 with returned checks green. Main reports unprotected, enforcement off, no rulesets; protection endpoint returns 403. No merge, bypass or auto-merge is authorized by green checks alone.
+- Latest main CI: https://github.com/drewhlly/Aerotech/actions/runs/52078269623 . Latest scheduler: https://github.com/drewhlly/Aerotech/actions/runs/52170384977 . Success does not establish recipient delivery.
+- Preview provisioning remains tracked at https://github.com/drewhlly/Aerotech/issues/107 . Missing failing-resource detail still blocks a justified repair; no blind rerun.
+- Prior weekly reviews remain in open PRs #106 (7 December), #109 (14 December) and #110 (21 December). Preserve their evidence when reconciling overlapping append-only documentation PRs.
+- The older 30 November section's draft-PR #97 statement is historical: #97 was externally merged on 3 December. No backup trigger, logs, archive, restore or production read was performed here; successful run metadata is not recovery evidence.
+- daily-report.yml remains absent; approved repository email reporting is blocked. Latest paused read-only readiness report is dated 26 November and stale. No email or delivery claim.
+- December monthly review remains prepared in PR #99; January review is not yet due.
